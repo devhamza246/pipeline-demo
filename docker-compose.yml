@@ -1,29 +1,67 @@
+# pipeline-demo: Postgres + Redis + API/dashboard + Celery worker + Celery beat.
+# Only `api` joins the shared reverse-proxy network (ingress_default); create it once if missing:
+#   docker network create ingress_default
+name: pipeline
+
 services:
   db:
+    container_name: pipeline-db
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: pipeline
     volumes: [pgdata:/var/lib/postgresql/data]
-    healthcheck: {test: ["CMD-SHELL", "pg_isready -U postgres"], interval: 5s, retries: 10}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d pipeline -h 127.0.0.1"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
   redis:
+    container_name: pipeline-redis
     image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "volatile-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
   api: &app
+    container_name: pipeline-api
     build: .
+    restart: unless-stopped
     env_file: .env
     environment:
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/pipeline
       REDIS_URL: redis://redis:6379/0
-    depends_on: {db: {condition: service_healthy}, redis: {condition: service_started}}
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
     volumes: [exports:/exports]
     ports: ["127.0.0.1:8830:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    networks: [default, ingress_default]
   worker:
     <<: *app
+    container_name: pipeline-worker
     command: celery -A pipeline_demo.tasks worker -l info --concurrency 1
     ports: []
+    healthcheck: {disable: true}
+    networks: [default]
   beat:
     <<: *app
-    command: celery -A pipeline_demo.tasks beat -l info
+    container_name: pipeline-beat
+    command: celery -A pipeline_demo.tasks beat -l info --schedule /tmp/celerybeat-schedule
     ports: []
     volumes: []
+    healthcheck: {disable: true}
+    networks: [default]
 volumes: {pgdata: {}, exports: {}}
+networks:
+  ingress_default:
+    external: true

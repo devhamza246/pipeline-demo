@@ -19,12 +19,14 @@ Rules the code enforces for any source: read `robots.txt` first and **fail close
 
 ## Run it
 ```bash
-cp .env.example .env          # set POSTGRES_PASSWORD, optionally ANTHROPIC_API_KEY
-docker compose up -d --build  # dashboard: http://127.0.0.1:8830
+docker network create ingress_default   # once; shared proxy network (any empty network works locally)
+cp .env.example .env          # set POSTGRES_PASSWORD (openssl rand -base64 24 | tr -d "=+/"), optionally ANTHROPIC_API_KEY
+docker compose up -d --build --wait  # dashboard: http://127.0.0.1:8830
 ```
 Tests (no network, SQLite, mocked HTTP): `python -m venv .venv && .venv/bin/pip install -e ".[dev]" && .venv/bin/python -m pytest -q`
 
 ## Limits (read these)
+- The public "Run now" button is limited to one run per 5 minutes (`RUN_COOLDOWN_SECONDS`).
 - One source; static HTML only, no JavaScript rendering, logins or captchas.
 - The stub classifier is a keyword matcher: it is crude (see the screenshot). LLM labels are better but can still be wrong; nothing here is audited.
 - Dates: the default source has no publish date, so that column is empty.
