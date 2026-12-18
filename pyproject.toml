@@ -1,0 +1,19 @@
+[project]
+name = "pipeline-demo"
+version = "0.1.0"
+description = "Polite scraping + LLM enrichment + scheduled pipeline with an n8n-style run log"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi", "uvicorn", "celery[redis]", "sqlalchemy", "psycopg[binary]",
+  "beautifulsoup4", "httpx", "jinja2", "anthropic", "python-multipart",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.setuptools]
+packages = ["pipeline_demo"]
+package-data = { pipeline_demo = ["dashboard.html"] }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

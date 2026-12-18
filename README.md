@@ -1,0 +1,35 @@
+# pipeline-demo
+
+A small, honest demo of a scheduled data pipeline: **polite scraper → clean → LLM enrichment → Postgres → CSV/JSON export**, with an n8n-style run log on the dashboard.
+
+![dashboard](docs/dashboard.png)
+
+## What it does
+Every 6 hours (Celery beat) or on **Run now**, one run walks seven steps: `discover → fetch → parse → clean → enrich → store → export`. Each step is recorded (status, items in/out, duration, log, error) and drawn as a node chain on the dashboard; click a node for its log. A failed step stops the run and the remaining nodes show as skipped.
+
+- **Idempotent:** runs de-duplicate by URL and a hash of the normalised text; unchanged documents are not re-enriched or re-stored.
+- **Enrichment:** Claude Haiku 5.5 returns `{category, summary, entities}` as JSON, validated against the source's category list. Without `ANTHROPIC_API_KEY` a deterministic keyword stub is used. A per-run call cap (`ENRICH_MAX_CALLS`, default 30) bounds spend, and any bad reply falls back to the stub.
+- **Exports:** `documents.csv` / `documents.json` (also at `/export/...`); CSV cells that start with `= + - @` are neutralised against spreadsheet formula injection.
+
+## What it scrapes, and why that is allowed
+Default source: [books.toscrape.com](https://books.toscrape.com), a sandbox site built for scraping practice. Checked 2026-12-18: `robots.txt` returns 404 (no restrictions); fiction data, no login.
+Also checked, **not implemented yet**: federalregister.gov `robots.txt` allows document pages (it disallows search and `/my/` paths); the US Federal Register is public-domain, and legislation.gov.uk is Open Government Licence. Their terms still need a read before adding a selector set.
+
+Rules the code enforces for any source: read `robots.txt` first and **fail closed** (refuse on 401/403/5xx), honest `User-Agent` with a repo link, minimum 2 s between requests, in-run cache, max 20 items per run. Sources are data (URL + CSS selectors) in `pipeline_demo/sources.py`.
+
+## Run it
+```bash
+cp .env.example .env          # set POSTGRES_PASSWORD, optionally ANTHROPIC_API_KEY
+docker compose up -d --build  # dashboard: http://127.0.0.1:8830
+```
+Tests (no network, SQLite, mocked HTTP): `python -m venv .venv && .venv/bin/pip install -e ".[dev]" && .venv/bin/python -m pytest -q`
+
+## Limits (read these)
+- One source; static HTML only, no JavaScript rendering, logins or captchas.
+- The stub classifier is a keyword matcher: it is crude (see the screenshot). LLM labels are better but can still be wrong; nothing here is audited.
+- Dates: the default source has no publish date, so that column is empty.
+- Tables are created with `create_all`; there is no migration tool yet. It is a demo, not a production crawler.
+- Verified locally: full runs against Postgres 16, a live Celery worker accepting *Run now*, and a live run against the real site. The Compose stack itself was not run here (no Docker daemon in the build sandbox); CI validates the file and builds the image.
+
+## Layout
+`fetcher.py` (the only network code) · `parsers.py` · `clean.py` · `enrich.py` · `pipeline.py` (steps + run log) · `exports.py` · `tasks.py` (Celery) · `api.py` + `dashboard.html`.
