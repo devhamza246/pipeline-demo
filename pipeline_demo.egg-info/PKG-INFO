@@ -1,0 +1,17 @@
+Metadata-Version: 2.4
+Name: pipeline-demo
+Version: 0.1.0
+Summary: Polite scraping + LLM enrichment + scheduled pipeline with an n8n-style run log
+Requires-Python: >=3.12
+Requires-Dist: fastapi
+Requires-Dist: uvicorn
+Requires-Dist: celery[redis]
+Requires-Dist: sqlalchemy
+Requires-Dist: psycopg[binary]
+Requires-Dist: beautifulsoup4
+Requires-Dist: httpx
+Requires-Dist: jinja2
+Requires-Dist: anthropic
+Requires-Dist: python-multipart
+Provides-Extra: dev
+Requires-Dist: pytest; extra == "dev"

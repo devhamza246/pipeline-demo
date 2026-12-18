@@ -1,0 +1,13 @@
+fastapi
+uvicorn
+celery[redis]
+sqlalchemy
+psycopg[binary]
+beautifulsoup4
+httpx
+jinja2
+anthropic
+python-multipart
+
+[dev]
+pytest

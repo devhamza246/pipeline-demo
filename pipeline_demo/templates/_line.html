@@ -20,7 +20,7 @@
   {% if timed_out %}<p class="notice notice-warn" role="status">The worker did not pick it up within 90 seconds, so nothing new ran. The scheduled run will still happen. Showing the latest finished run.</p>{% endif %}
   {% if not run and not waiting %}<p class="notice">No runs yet. Press <b>Run now</b> to watch the first one: stations light up as each step finishes.</p>{% endif %}
 
-  <div class="line" role="list" aria-label="Pipeline stations">
+  <div class="line" data-tour="line" role="list" aria-label="Pipeline stations">
     {% for st in stations %}
     <div class="stop station-{{ st.status }} zone-{{ st.zone }}{% if st.linked %} linked{% endif %}{% if st.linked_out %} linked-out{% endif %}" role="listitem">
       <button type="button" class="stop-btn" data-station="{{ st.name }}" aria-expanded="false" aria-controls="panel-{{ st.name }}" title="{{ st.name }}: {{ st.blurb }}">
