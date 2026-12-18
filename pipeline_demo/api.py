@@ -111,7 +111,9 @@ def create_app(get_session: Callable[[], Session], export_dir: Path,
         resp.headers["X-Content-Type-Options"] = "nosniff"
         resp.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         resp.headers["Content-Security-Policy"] = (
-            "default-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+            "default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; "
+            "connect-src 'self' https://cloudflareinsights.com; img-src 'self' data:; "
+            "base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
         if request.url.path.startswith("/static/"):
             resp.headers["Cache-Control"] = "public, max-age=3600"
         return resp
