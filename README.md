@@ -21,7 +21,7 @@ Rules the code enforces for any source: read `robots.txt` first and **fail close
 ```bash
 docker network create ingress_default   # once; shared proxy network (any empty network works locally)
 cp .env.example .env          # set POSTGRES_PASSWORD (openssl rand -base64 24 | tr -d "=+/"), optionally ANTHROPIC_API_KEY
-docker compose up -d --build --wait  # dashboard: http://127.0.0.1:8830
+docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build --wait  # dashboard: http://127.0.0.1:8830 (on the server there is no host port: homelab ingress proxies pipeline-api:8000)
 ```
 Tests (no network, SQLite, mocked HTTP): `python -m venv .venv && .venv/bin/pip install -e ".[dev]" && .venv/bin/python -m pytest -q`
 

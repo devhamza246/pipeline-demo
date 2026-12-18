@@ -39,7 +39,6 @@ services:
       db: {condition: service_healthy}
       redis: {condition: service_healthy}
     volumes: [exports:/exports]
-    ports: ["127.0.0.1:8830:8000"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
       interval: 10s
@@ -50,14 +49,12 @@ services:
     <<: *app
     container_name: pipeline-worker
     command: celery -A pipeline_demo.tasks worker -l info --concurrency 1
-    ports: []
     healthcheck: {disable: true}
     networks: [default]
   beat:
     <<: *app
     container_name: pipeline-beat
     command: celery -A pipeline_demo.tasks beat -l info --schedule /tmp/celerybeat-schedule
-    ports: []
     volumes: []
     healthcheck: {disable: true}
     networks: [default]

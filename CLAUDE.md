@@ -6,7 +6,7 @@ Stack: Python 3.12, FastAPI + Jinja (no Node), Celery + Redis, Postgres (SQLAlch
 - Install: `python -m venv .venv && .venv/bin/pip install -e ".[dev]"`
 - Test: `.venv/bin/python -m pytest -q` (SQLite in-memory, mocked HTTP, stub enricher; no network)
 - Single test: `.venv/bin/python -m pytest tests/test_pipeline.py::test_full_run_stores_docs_and_records_steps -q`
-- Run stack: `docker network create ingress_default` (once), `cp .env.example .env`, then `docker compose up -d --build --wait` (dashboard 127.0.0.1:8830; public route via homelab ingress)
+- Run stack: `docker network create ingress_default` (once), `cp .env.example .env`, then `docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build --wait` (dashboard 127.0.0.1:8830; on the server no host port, ingress proxies pipeline-api:8000)
 - One run without Celery: `DATABASE_URL=sqlite:///pipeline.db python -m pipeline_demo.runner`
 - Lint/format: none configured
 
