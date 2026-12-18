@@ -1,0 +1,48 @@
+{% from "_macros.html" import icon, status_label %}
+<div id="line-card" class="card line-card" data-summary="{{ summary }}"{% if polling %} hx-get="{{ poll_url }}" hx-trigger="every {{ poll_every }}" hx-swap="outerHTML"{% endif %}>
+  <div class="card-head">
+    <div class="run-title">
+      {% if waiting %}<h3>Run queued</h3><span class="chip chip-running">{{ icon('running') }} waiting</span>
+      {% elif run %}<h3>Run #{{ run.id }}</h3><span class="chip chip-{{ run.status }}">{{ icon({'success': 'ok', 'failed': 'error', 'running': 'running'}[run.status]) }} {{ {'success': 'success', 'failed': 'failed', 'running': 'running'}[run.status] }}</span>
+        <span class="meta"><span>{{ run.trigger }}</span> · <time datetime="{{ run.started.isoformat() }}Z" data-local>{{ run.started.strftime('%Y-%m-%d %H:%M') }} UTC</time> · {{ run.started|ago }}</span>
+      {% else %}<h3>No runs yet</h3>{% endif %}
+    </div>
+    {% if history|length > 1 %}
+    <nav class="history" aria-label="Run history">
+      <span class="meta">History</span>
+      {% for r in history %}<button type="button" class="hist hist-{{ r.status }}{% if run and r.id == run.id %} is-current{% endif %}" hx-get="/fragments/line?run={{ r.id }}" hx-target="#line-card" hx-swap="outerHTML" title="Run #{{ r.id }}: {{ r.status }}, {{ r.trigger }}, {{ r.started|ago }}"{% if run and r.id == run.id %} aria-current="true"{% endif %}>#{{ r.id }}</button>{% endfor %}
+    </nav>{% endif %}
+  </div>
+
+  {% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
+  {% if viewing_old %}<p class="notice">Viewing an older run. <button type="button" class="link" hx-get="/fragments/line" hx-target="#line-card" hx-swap="outerHTML">Back to latest</button></p>{% endif %}
+  {% if waiting %}<p class="notice" role="status">Waiting for a worker to pick the job up. This usually takes a second or two.</p>{% endif %}
+  {% if timed_out %}<p class="notice notice-warn" role="status">The worker did not pick it up within 90 seconds, so nothing new ran. The scheduled run will still happen. Showing the latest finished run.</p>{% endif %}
+  {% if not run and not waiting %}<p class="notice">No runs yet. Press <b>Run now</b> to watch the first one: stations light up as each step finishes.</p>{% endif %}
+
+  <div class="line" role="list" aria-label="Pipeline stations">
+    {% for st in stations %}
+    <div class="stop station-{{ st.status }} zone-{{ st.zone }}{% if st.linked %} linked{% endif %}{% if st.linked_out %} linked-out{% endif %}" role="listitem">
+      <button type="button" class="stop-btn" data-station="{{ st.name }}" aria-expanded="false" aria-controls="panel-{{ st.name }}" title="{{ st.name }}: {{ st.blurb }}">
+        <span class="dot">{{ icon(st.status) }}</span>
+        <span class="stop-text">
+          <span class="zone-tag">{{ st.zone_name }}</span>
+          <span class="stop-name"><span class="num">{{ '%02d' % st.n }}</span> {{ st.name }}</span>
+          <span class="stop-stat">{% if st.step %}{{ st.step.items_in }} → {{ st.step.items_out }} · {{ st.step.duration_ms }} ms{% else %}{{ status_label(st.status) }}{% endif %}</span>
+        </span>
+      </button>
+      <div class="panel" id="panel-{{ st.name }}" role="region" aria-label="{{ st.name }} details" hidden>
+        <p class="panel-blurb"><b>{{ st.name }}</b> <span class="status-word">{{ status_label(st.status) }}</span> — {{ st.blurb }}</p>
+        {% if st.step %}
+          <dl class="kv"><div><dt>In</dt><dd>{{ st.step.items_in }}</dd></div><div><dt>Out</dt><dd>{{ st.step.items_out }}</dd></div><div><dt>Time</dt><dd>{{ st.step.duration_ms }} ms</dd></div></dl>
+          {% if st.step.error %}<pre class="log log-err"><span class="sr-only">Error: </span>{{ st.step.error }}</pre>{% endif %}
+          <pre class="log">{{ st.step.log or '(no log lines)' }}</pre>
+        {% elif st.status == 'running' %}<p class="meta">This step is executing now. Its log appears when it finishes.</p>
+        {% elif st.status == 'skipped' %}<p class="meta">Not run: an earlier step failed or the run never reached it.</p>
+        {% else %}<p class="meta">Waiting for its turn.</p>{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="hint" data-hint>{% if run %}Tap or click a station to read its log. Keyboard: Tab to a station, Enter to open.{% else %}Each station is one pipeline step. They fill in once a run starts.{% endif %}</p>
+</div>

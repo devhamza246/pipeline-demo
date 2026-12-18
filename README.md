@@ -4,6 +4,8 @@ A small, honest demo of a scheduled data pipeline: **polite scraper → clean �
 
 ![dashboard](docs/dashboard.png)
 
+The dashboard is a "transit line": the seven steps are stations, coloured by zone (Collect, Shape, Enrich, Deliver). Click a station for its log, pick an older run from the history, press **Run now** and watch it finish live (htmx polling), filter and search the documents, and export the filtered view. Server-rendered Jinja + vendored htmx (no Node), CSP without inline script/style, fonts self-hosted (Bricolage Grotesque, JetBrains Mono, both OFL).
+
 ## What it does
 Every 6 hours (Celery beat) or on **Run now**, one run walks seven steps: `discover → fetch → parse → clean → enrich → store → export`. Each step is recorded (status, items in/out, duration, log, error) and drawn as a node chain on the dashboard; click a node for its log. A failed step stops the run and the remaining nodes show as skipped.
 

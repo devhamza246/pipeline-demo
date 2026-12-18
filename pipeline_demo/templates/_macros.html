@@ -1,0 +1,12 @@
+{% macro icon(status) -%}
+<svg class="ic" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+{%- if status == 'ok' %}<path d="M5 12.5l4.5 4.5L19 7.5"/>
+{%- elif status == 'error' %}<path d="M6 6l12 12M18 6L6 18"/>
+{%- elif status == 'skipped' %}<path d="M6 12h12"/>
+{%- elif status == 'running' %}<circle class="spin" cx="12" cy="12" r="7" stroke-dasharray="22 22"/>
+{%- else %}<circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/>{% endif -%}
+</svg>
+{%- endmacro %}
+{% macro status_label(s) -%}
+{{ {'ok': 'done', 'error': 'failed', 'skipped': 'skipped', 'running': 'running', 'queued': 'waiting'}[s] }}
+{%- endmacro %}

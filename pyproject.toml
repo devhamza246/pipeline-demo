@@ -13,7 +13,7 @@ dev = ["pytest"]
 
 [tool.setuptools]
 packages = ["pipeline_demo"]
-package-data = { pipeline_demo = ["dashboard.html"] }
+package-data = { pipeline_demo = ["templates/*.html", "static/*", "static/fonts/*"] }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
