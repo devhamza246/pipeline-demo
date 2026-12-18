@@ -3,7 +3,7 @@
   "use strict";
   var KEY = "pipeline-tour-seen";
   var STEPS = [
-    { sel: '[data-tour="stats"]', title: "Everything at a glance", body: "Documents stored, runs so far, which model labels them, and the schedule. A run starts by itself on that schedule." },
+    { sel: '[data-tour="stats"]', title: "Everything at a glance", body: "Documents stored, runs so far, which model labels them, and when it runs." },
     { sel: '[data-tour="run"]', title: "Press Run now", body: "Starts a real run on the server. Public runs are limited by a cooldown, so if it says one ran recently, the log below is still live." },
     { sel: '[data-tour="line"]', title: "Seven stations, one line", body: "Discover, fetch, parse, clean, enrich, store, export. Each fills in as it finishes. Click a station to read its log, timing and counts." },
     { sel: '[data-tour="export"]', title: "Take the data with you", body: "Download exactly what was stored as CSV or JSON. It is the last station on the line." },
@@ -73,7 +73,8 @@
     i = Math.max(0, Math.min(STEPS.length - 1, n));
     var s = STEPS[i], last = i === STEPS.length - 1;
     els.count.textContent = "Step " + (i + 1) + " of " + STEPS.length;
-    els.title.textContent = s.title; els.body.textContent = s.body;
+    var tt = target();
+    els.title.textContent = s.title; els.body.textContent = (tt && tt.getAttribute("data-tour-body")) || s.body;
     els.back.hidden = i === 0; els.next.textContent = last ? "Done" : "Next";
     [].forEach.call(els.dots.children, function (d, k) { d.className = k <= i ? "on" : ""; });
     els.card.style.animation = "none"; void els.card.offsetWidth; els.card.style.animation = "";

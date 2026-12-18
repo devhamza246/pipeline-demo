@@ -66,3 +66,37 @@ def test_stub_uses_source_rules_and_claude_validates_source_categories():
     assert StubEnricher(rules).enrich("A Murder", "x").category == "crime"
     with pytest.raises(ValueError):
         parse_enrichment('{"category":"rule","summary":"s","entities":[]}', ("crime", "other"))
+
+
+def test_daily_budget_persists_across_enrichers_and_falls_back_to_stub(tmp_path):
+    from pipeline_demo.enrich import DailyBudget
+    day = ["2026-12-18"]
+    reply = '{"category": "rule", "summary": "s", "entities": []}'
+    client = FakeClient(reply)
+    b1 = DailyBudget(tmp_path / "calls.json", limit=2, today=lambda: day[0])
+    e1 = ClaudeEnricher(client, max_calls=10, budget=b1)
+    e1.enrich("t", "b"); e1.enrich("t", "b")
+    # a new run (new enricher, new budget object) sees the same day's spend
+    e2 = ClaudeEnricher(client, max_calls=10, budget=DailyBudget(tmp_path / "calls.json", limit=2, today=lambda: day[0]))
+    out = e2.enrich("A rule", "body")
+    assert e2.capped and out.category == "rule" and client.calls == 2
+    day[0] = "2026-12-19"  # next day resets
+    ClaudeEnricher(client, max_calls=10, budget=DailyBudget(tmp_path / "calls.json", limit=2, today=lambda: day[0])).enrich("t", "b")
+    assert client.calls == 3
+
+
+def test_daily_budget_fails_closed_when_state_is_unwritable(tmp_path):
+    from pipeline_demo.enrich import DailyBudget
+    bad = tmp_path / "missing" / "dir" / "calls.json"
+    bad.parent.parent.write_text("a file, so the directory cannot be created")
+    client = FakeClient('{"category": "rule", "summary": "s", "entities": []}')
+    e = ClaudeEnricher(client, max_calls=5, budget=DailyBudget(bad, limit=5))
+    e.enrich("t", "b")
+    assert client.calls == 0 and e.capped
+
+
+def test_zero_daily_limit_means_no_model_calls(tmp_path):
+    from pipeline_demo.enrich import DailyBudget
+    client = FakeClient('{"category": "rule", "summary": "s", "entities": []}')
+    ClaudeEnricher(client, max_calls=5, budget=DailyBudget(tmp_path / "c.json", limit=0)).enrich("t", "b")
+    assert client.calls == 0

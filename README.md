@@ -1,13 +1,13 @@
 # pipeline-demo
 
-A small, honest demo of a scheduled data pipeline: **polite scraper → clean → LLM enrichment → Postgres → CSV/JSON export**, with an n8n-style run log on the dashboard.
+A small, honest demo of a data pipeline (runs on demand; an optional schedule is off by default): **polite scraper → clean → LLM enrichment → Postgres → CSV/JSON export**, with an n8n-style run log on the dashboard.
 
 ![dashboard](docs/dashboard.png)
 
 The dashboard is a "transit line": the seven steps are stations, coloured by zone (Collect, Shape, Enrich, Deliver). Click a station for its log, pick an older run from the history, press **Run now** and watch it finish live (htmx polling), filter and search the documents, and export the filtered view. Server-rendered Jinja + vendored htmx (no Node), CSP without inline script/style, fonts self-hosted (Bricolage Grotesque, JetBrains Mono, both OFL).
 
 ## What it does
-Every 6 hours (Celery beat) or on **Run now**, one run walks seven steps: `discover → fetch → parse → clean → enrich → store → export`. Each step is recorded (status, items in/out, duration, log, error) and drawn as a node chain on the dashboard; click a node for its log. A failed step stops the run and the remaining nodes show as skipped.
+On **Run now** (or every `SCHEDULE_HOURS` hours via Celery beat if you set it; default 0 = off), one run walks seven steps: `discover → fetch → parse → clean → enrich → store → export`. Each step is recorded (status, items in/out, duration, log, error) and drawn as a node chain on the dashboard; click a node for its log. A failed step stops the run and the remaining nodes show as skipped.
 
 - **Idempotent:** runs de-duplicate by URL and a hash of the normalised text; unchanged documents are not re-enriched or re-stored.
 - **Enrichment:** Claude Haiku 5.5 returns `{category, summary, entities}` as JSON, validated against the source's category list. Without `ANTHROPIC_API_KEY` a deterministic keyword stub is used. A per-run call cap (`ENRICH_MAX_CALLS`, default 30) bounds spend, and any bad reply falls back to the stub.
