@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="pipeline-demo logo">
+  <rect width="64" height="64" rx="15" fill="#0b1719"/>
+  <g fill="none" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 46H22" stroke="#ffb54a"/>
+    <path d="M22 46L38 30" stroke="#35d6cc"/>
+    <path d="M38 30H52" stroke="#b79bff"/>
+  </g>
+  <g stroke-width="3.4" fill="#0b1719">
+    <circle cx="12" cy="46" r="5.6" stroke="#ffb54a"/>
+    <circle cx="38" cy="30" r="5.6" stroke="#35d6cc"/>
+    <circle cx="52" cy="30" r="5.6" stroke="#6fa8ff"/>
+  </g>
+</svg>

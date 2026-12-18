@@ -1,0 +1,30 @@
+<div id="doc-results" hx-get="/fragments/documents?limit={{ limit }}" hx-trigger="runDone from:body" hx-include="#q, #doc-results [name=category]:checked" hx-target="#doc-results" hx-swap="outerHTML">
+  <fieldset class="chips" aria-label="Filter by category">
+    <legend class="sr-only">Category</legend>
+    <label class="chip-opt"><input type="radio" name="category" value="" {% if not category %}checked{% endif %} hx-get="/fragments/documents" hx-include="#q" hx-target="#doc-results" hx-swap="outerHTML" hx-trigger="change"><span>All <b>{{ total }}</b></span></label>
+    {% for c, n in counts|dictsort %}<label class="chip-opt cat-{{ c }}"><input type="radio" name="category" value="{{ c }}" {% if c == category %}checked{% endif %} hx-get="/fragments/documents" hx-include="#q" hx-target="#doc-results" hx-swap="outerHTML" hx-trigger="change"><span>{{ c }} <b>{{ n }}</b></span></label>{% endfor %}
+    {% if category and category not in counts %}<label class="chip-opt"><input type="radio" name="category" value="{{ category }}" checked><span>{{ category }} <b>0</b></span></label>{% endif %}
+  </fieldset>
+  <p class="meta result-meta" aria-live="polite">Showing {{ docs|length }}{% if matched > docs|length %} of {{ matched }}{% endif %}{% if matched != grand_total %} (filtered from {{ grand_total }}){% endif %}.
+    {% if matched %}<a class="link" href="/export/documents.csv?category={{ category|urlencode }}&amp;q={{ q|urlencode }}" download>CSV</a> ·
+    <a class="link" href="/export/documents.json?category={{ category|urlencode }}&amp;q={{ q|urlencode }}">JSON</a> of this view{% endif %}</p>
+  {% if docs %}
+  <ul class="docs">
+    {% for d in docs %}
+    <li class="doc">
+      <div class="doc-top">
+        <span class="pill cat-{{ d.category }}">{{ d.category }}</span>
+        {% if d.url|safe_url %}<a class="doc-title" href="{{ d.url|safe_url }}" rel="noopener noreferrer" target="_blank">{{ d.title }}<span class="sr-only"> (opens the source page)</span></a>{% else %}<span class="doc-title">{{ d.title }}</span>{% endif %}
+        {% if d.published %}<span class="meta">{{ d.published }}</span>{% endif %}
+      </div>
+      <p class="doc-sum">{{ d.summary }}</p>
+      {% if d.entities %}<p class="ents" aria-label="Entities">{% for e in d.entities %}<span class="ent">{{ e }}</span>{% endfor %}</p>{% endif %}
+      {% if d.body %}<details class="raw"><summary>Scraped text <span class="meta">(what the model saw)</span></summary><p>{{ d.body[:700] }}{% if d.body|length > 700 %}…{% endif %}</p></details>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% if matched > docs|length %}<p class="more"><button type="button" class="btn" hx-get="/fragments/documents?limit={{ next_limit }}" hx-include="#q, #doc-results [name=category]:checked" hx-target="#doc-results" hx-swap="outerHTML">Show more ({{ matched - docs|length }} left)</button></p>{% endif %}
+  {% else %}
+  <div class="empty">{% if grand_total %}<b>No documents match.</b> Try a different word or choose “All”.{% else %}<b>No documents yet.</b> They appear here after the first run finishes.{% endif %}</div>
+  {% endif %}
+</div>
