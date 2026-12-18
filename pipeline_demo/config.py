@@ -13,3 +13,4 @@ USER_AGENT = os.environ.get(
     "USER_AGENT", "pipeline-demo/0.1 (+https://github.com/devhamza246/pipeline-demo; portfolio demo)")
 MIN_INTERVAL = float(os.environ.get("MIN_INTERVAL", "2.0"))
 SCHEDULE_HOURS = int(os.environ.get("SCHEDULE_HOURS", "6"))
+RUN_COOLDOWN_SECONDS = int(os.environ.get("RUN_COOLDOWN_SECONDS", "300"))

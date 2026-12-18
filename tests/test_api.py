@@ -46,3 +46,17 @@ def test_export_endpoints(session, tmp_path):
     assert r.status_code == 200 and "text/csv" in r.headers["content-type"]
     assert c.get("/export/documents.json").json()[0]["url"] == "u1"
     assert c.get("/health").json() == {"status": "ok"}
+
+
+def test_run_now_has_cooldown(session, tmp_path):
+    calls, t = [], [0.0]
+    app = create_app(lambda: session, export_dir=tmp_path, trigger=lambda: calls.append(1),
+                     cooldown=300, clock=lambda: t[0])
+    c = TestClient(app)
+    c.post("/run", follow_redirects=False)
+    r = c.post("/run", follow_redirects=False)
+    assert calls == [1] and r.headers["location"] == "/?msg=cooldown"
+    assert "recently" in c.get("/?msg=cooldown").text
+    t[0] = 301.0
+    c.post("/run", follow_redirects=False)
+    assert calls == [1, 1]

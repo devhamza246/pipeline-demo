@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import threading
+import time
 from pathlib import Path
 from typing import Callable
 
@@ -29,15 +30,18 @@ def _default_trigger() -> None:
 
 
 def create_app(get_session: Callable[[], Session], export_dir: Path,
-               trigger: Callable[[], None] = _default_trigger) -> FastAPI:
+               trigger: Callable[[], None] = _default_trigger, cooldown: float = 300.0,
+               clock: Callable[[], float] = time.monotonic) -> FastAPI:
     app = FastAPI(title="pipeline-demo")
+    last_trigger: list[float] = []  # public button: at most one run per cooldown window
 
     @app.get("/health")
     def health():
         return {"status": "ok"}
 
     @app.get("/", response_class=HTMLResponse)
-    def dashboard(category: str | None = Query(None, max_length=40), q: str | None = Query(None, max_length=100)):
+    def dashboard(category: str | None = Query(None, max_length=40), q: str | None = Query(None, max_length=100),
+                  msg: str | None = Query(None, max_length=20)):
         s = get_session()
         try:
             counts = dict(s.execute(select(Document.category, func.count()).group_by(Document.category)).all())
@@ -49,12 +53,16 @@ def create_app(get_session: Callable[[], Session], export_dir: Path,
             docs = s.scalars(stmt).all()
             runs = s.scalars(select(Run).order_by(Run.id.desc()).limit(10)).all()
             return PAGE.render(counts=counts, total=sum(counts.values()), docs=docs, runs=runs,
-                               latest=runs[0] if runs else None, category=category or "", q=q or "")
+                               latest=runs[0] if runs else None, category=category or "", q=q or "", cooldown=(msg == "cooldown"))
         finally:
             s.close()
 
     @app.post("/run")
     def run_now():
+        now = clock()
+        if last_trigger and now - last_trigger[0] < cooldown:
+            return RedirectResponse("/?msg=cooldown", status_code=303)
+        last_trigger[:] = [now]
         trigger()
         return RedirectResponse("/", status_code=303)
 
@@ -88,4 +96,4 @@ def create_app(get_session: Callable[[], Session], export_dir: Path,
 def build_app() -> FastAPI:
     from . import config
     from .db import session_factory
-    return create_app(session_factory(), config.EXPORT_DIR)
+    return create_app(session_factory(), config.EXPORT_DIR, cooldown=config.RUN_COOLDOWN_SECONDS)

@@ -23,6 +23,7 @@ button.primary{background:var(--acc);color:#0b1220;border:0;font-weight:600;curs
 <div class="row"><form method="post" action="/run"><button class="primary">Run now</button></form>
 <a class="btn" href="/export/documents.csv">Download CSV</a><a class="btn" href="/export/documents.json">Download JSON</a></div>
 
+{% if cooldown %}<p class="card" style="margin-top:12px">A run was started recently. This public demo allows one run per few minutes.</p>{% endif %}
 <h2>Latest run</h2>
 {% if latest %}
 <div class="card"><div class="row"><b>Run #{{ latest.id }}</b> <span class="status-{{ latest.status }}">{{ latest.status }}</span>
