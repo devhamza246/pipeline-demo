@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>pipeline-demo</title>
+<style>
+:root{--bg:#0e1116;--card:#171c24;--line:#2a3140;--fg:#e6e9ef;--mut:#8b94a7;--ok:#3fb27f;--warn:#e0a526;--err:#e5534b;--acc:#6ea8fe}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 16px}h1{margin:0 0 4px;font-size:22px}h2{font-size:15px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin:28px 0 10px}
+.sub{color:var(--mut);margin:0 0 20px}.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.chain{display:flex;flex-wrap:wrap;align-items:stretch;gap:0}.node{min-width:112px;flex:1;background:#10141b;border:1px solid var(--line);border-top:3px solid var(--mut);border-radius:8px;padding:8px 10px;margin:4px 0}
+.node.ok{border-top-color:var(--ok)}.node.error{border-top-color:var(--err)}.node.skipped{border-top-color:var(--line);opacity:.6}
+.node b{display:block}.node small{color:var(--mut)}.arrow{align-self:center;color:var(--mut);padding:0 6px}
+details summary{cursor:pointer}.log{white-space:pre-wrap;color:var(--mut);font:12px ui-monospace,monospace;margin:6px 0 0}.err{color:var(--err)}
+.kpis{display:flex;flex-wrap:wrap;gap:10px}.kpi{flex:1;min-width:110px}.kpi b{font-size:24px;display:block}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mut);font-weight:500}
+.wrap{overflow-x:auto}.pill{padding:1px 8px;border-radius:99px;background:#243049;font-size:12px}
+button,.btn,input,select{font:inherit;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-height:40px}
+button.primary{background:var(--acc);color:#0b1220;border:0;font-weight:600;cursor:pointer}a{color:var(--acc)}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.status-success{color:var(--ok)}.status-failed{color:var(--err)}
+</style></head><body><main>
+<h1>pipeline-demo</h1>
+<p class="sub">Polite scraper &rarr; clean &rarr; LLM enrichment &rarr; Postgres &rarr; exports. Scheduled by Celery beat.</p>
+
+<div class="row"><form method="post" action="/run"><button class="primary">Run now</button></form>
+<a class="btn" href="/export/documents.csv">Download CSV</a><a class="btn" href="/export/documents.json">Download JSON</a></div>
+
+<h2>Latest run</h2>
+{% if latest %}
+<div class="card"><div class="row"><b>Run #{{ latest.id }}</b> <span class="status-{{ latest.status }}">{{ latest.status }}</span>
+<span class="sub" style="margin:0">{{ latest.trigger }} &middot; {{ latest.started.strftime('%Y-%m-%d %H:%M') }} UTC</span></div>
+<div class="chain">{% for s in latest.steps %}
+<details class="node {{ s.status }}"><summary><b>{{ s.name }}</b><small>{{ s.items_in }} &rarr; {{ s.items_out }} &middot; {{ s.duration_ms }} ms</small></summary>
+{% if s.error %}<div class="log err">{{ s.error }}</div>{% endif %}<div class="log">{{ s.log }}</div></details>
+{% if not loop.last %}<span class="arrow">&rsaquo;</span>{% endif %}{% endfor %}</div></div>
+{% else %}<div class="card">No runs yet. Press <b>Run now</b>.</div>{% endif %}
+
+<h2>Documents</h2>
+<div class="kpis">{% for c, n in counts|dictsort %}<a class="card kpi" href="/?category={{ c }}"><b>{{ n }}</b>{{ c }}</a>{% endfor %}
+<div class="card kpi"><b>{{ total }}</b>total</div></div>
+<form class="row" style="margin:12px 0"><select name="category"><option value="">all categories</option>
+{% for c in counts %}<option value="{{ c }}" {% if c == category %}selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+<input name="q" value="{{ q }}" placeholder="search title"><button>Filter</button></form>
+<div class="card wrap"><table><tr><th>Title</th><th>Category</th><th>Published</th><th>Summary</th></tr>
+{% for d in docs %}<tr><td><a href="{{ d.url }}" rel="noopener noreferrer">{{ d.title }}</a></td><td><span class="pill">{{ d.category }}</span></td>
+<td>{{ d.published or '' }}</td><td>{{ d.summary }}{% if d.entities %}<br><small>{{ d.entities|join(', ') }}</small>{% endif %}</td></tr>
+{% else %}<tr><td colspan="4">No documents.</td></tr>{% endfor %}</table></div>
+
+<h2>Recent runs</h2>
+<div class="card wrap"><table><tr><th>#</th><th>Status</th><th>Trigger</th><th>Started</th></tr>
+{% for r in runs %}<tr><td>{{ r.id }}</td><td class="status-{{ r.status }}">{{ r.status }}</td><td>{{ r.trigger }}</td><td>{{ r.started.strftime('%Y-%m-%d %H:%M') }}</td></tr>{% endfor %}</table></div>
+</main></body></html>

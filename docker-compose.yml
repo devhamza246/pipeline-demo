@@ -1,0 +1,29 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      POSTGRES_DB: pipeline
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U postgres"], interval: 5s, retries: 10}
+  redis:
+    image: redis:7-alpine
+  api: &app
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/pipeline
+      REDIS_URL: redis://redis:6379/0
+    depends_on: {db: {condition: service_healthy}, redis: {condition: service_started}}
+    volumes: [exports:/exports]
+    ports: ["127.0.0.1:8830:8000"]
+  worker:
+    <<: *app
+    command: celery -A pipeline_demo.tasks worker -l info --concurrency 1
+    ports: []
+  beat:
+    <<: *app
+    command: celery -A pipeline_demo.tasks beat -l info
+    ports: []
+    volumes: []
+volumes: {pgdata: {}, exports: {}}
