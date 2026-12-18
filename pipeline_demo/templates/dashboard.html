@@ -3,7 +3,7 @@
 <html lang="en" data-theme="auto"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pipeline demo · watch a scraper → LLM → database pipeline run</title>
-<meta name="description" content="A live, honest demo of a scheduled data pipeline: polite scraper, cleaning, LLM enrichment, Postgres and CSV/JSON export. Press Run now and watch each station finish.">
+<meta name="description" content="A live, honest demo of a data pipeline: polite scraper, cleaning, LLM enrichment, Postgres and CSV/JSON export. Press Run now and watch each station finish.">
 <meta name="color-scheme" content="dark light">
 <meta name="theme-color" content="#0b1719">
 <meta name="htmx-config" content='{"allowEval":false,"selfRequestsOnly":true,"includeIndicatorStyles":false,"historyCacheSize":0}'>
@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Pipeline demo">
 <meta property="og:title" content="Pipeline demo: watch a data pipeline run, station by station">
-<meta property="og:description" content="Polite scraper → clean → LLM enrichment → Postgres → CSV/JSON, scheduled by Celery. Live run log you can click through.">
+<meta property="og:description" content="Polite scraper → clean → LLM enrichment → Postgres → CSV/JSON, run on demand through Celery. Live run log you can click through.">
 <meta property="og:url" content="https://pipeline.hamzacodes.dev/">
 <meta property="og:image" content="https://pipeline.hamzacodes.dev/static/og.png">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
@@ -43,17 +43,17 @@
   <section class="hero" aria-labelledby="h-title">
     <p class="kicker">Live demo · scraping + automation</p>
     <h1 id="h-title">Watch a data pipeline run, <span class="hl">station by station.</span></h1>
-    <p class="lede">A polite scraper reads <b>{{ source_host or 'a public sandbox site' }}</b>, cleans the pages, has an LLM label them, stores them in Postgres and exports CSV/JSON. It runs every {{ schedule_hours }} hours and whenever you press <b>Run now</b>. The map below is the real run log.</p>
+    <p class="lede">A polite scraper reads <b>{{ source_host or 'a public sandbox site' }}</b>, cleans the pages, has an LLM label them, stores them in Postgres and exports CSV/JSON. {% if schedule_hours %}It runs every {{ schedule_hours }} hours and whenever you press <b>Run now</b>.{% else %}It runs only when you press <b>Run now</b>: there is no automatic schedule.{% endif %} The map below is the real run log.</p>
     <div class="hero-actions">
       <a class="btn btn-primary" href="#run">See the latest run ↓</a>
       <button type="button" class="btn" data-start-tour>Take the tour</button>
       <button type="button" class="btn" data-open-guide aria-haspopup="dialog">How to read this page</button>
     </div>
-    <dl class="stats" aria-label="At a glance" data-tour="stats">
+    <dl class="stats" aria-label="At a glance" data-tour="stats" data-tour-body="Documents stored, runs so far, which model labels them, and when it runs. {% if schedule_hours %}It also runs by itself every {{ schedule_hours }} hours.{% else %}There is no automatic schedule: it only runs when you press Run now.{% endif %}">
       <div><dt>Documents</dt><dd>{{ grand_total }}</dd></div>
       <div><dt>Runs so far</dt><dd>{{ run_count }}</dd></div>
       <div><dt>Enrichment</dt><dd>{{ 'Claude Haiku' if mode == 'claude' else 'keyword stub' }}</dd></div>
-      <div><dt>Schedule</dt><dd>every {{ schedule_hours }} h</dd></div>
+      <div><dt>Schedule</dt><dd>{{ 'every %s h'|format(schedule_hours) if schedule_hours else 'Manual only' }}</dd></div>
     </dl>
   </section>
 

@@ -246,3 +246,26 @@ def test_dashboard_has_tour_hooks_and_static_script(session, tmp_path):
     assert r.status_code == 200 and "pipeline-tour-seen" in r.text
     assert "inline" not in r.headers["content-security-policy"]  # policy stays strict
     assert "<script>" not in html.replace("<script src", "")  # no inline script
+
+
+def test_manual_only_copy_when_schedule_is_off(session, tmp_path, monkeypatch):
+    from pipeline_demo import config
+    monkeypatch.setattr(config, "SCHEDULE_HOURS", 0)
+    html = client(session, tmp_path).get("/").text
+    assert "every 0" not in html and "Manual only" in html
+    assert 'data-tour-body="' in html and "Run now" in html
+    monkeypatch.setattr(config, "SCHEDULE_HOURS", 6)
+    assert "every 6 h" in client(session, tmp_path).get("/").text
+
+
+def test_schedule_off_by_default_and_beat_entry_only_when_enabled(monkeypatch):
+    import importlib
+    from pipeline_demo import config, tasks
+    assert config.SCHEDULE_HOURS == 0 and config.ENRICH_DAILY_MAX_CALLS == 60
+    assert tasks.app.conf.beat_schedule == {}
+    monkeypatch.setattr(config, "SCHEDULE_HOURS", 6)
+    try:
+        importlib.reload(tasks)
+        assert tasks.app.conf.beat_schedule["scheduled-run"]["schedule"] == 6 * 3600.0
+    finally:
+        monkeypatch.undo(); importlib.reload(tasks)

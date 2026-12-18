@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 import re
+import time
+from pathlib import Path
 from dataclasses import dataclass, field
 
 CATEGORIES = ("rule", "notice", "report", "other")
@@ -51,13 +53,40 @@ PROMPT = (
 )
 
 
+class DailyBudget:
+    """Model calls allowed per UTC day, persisted in a small JSON file so it holds across runs and restarts.
+    Fails closed: if the state cannot be read or written, no call is allowed (the stub is used instead)."""
+
+    def __init__(self, path: Path, limit: int, today=lambda: time.strftime("%Y-%m-%d", time.gmtime())):
+        self.path, self.limit, self.today = Path(path), limit, today
+
+    def take(self) -> bool:
+        """Reserve one call. Returns False when the day's budget is spent or state is unusable."""
+        try:
+            day = self.today()
+            try:
+                state = json.loads(self.path.read_text())
+            except FileNotFoundError:
+                state = {}
+            used = state.get("calls", 0) if state.get("day") == day else 0
+            if used >= self.limit:
+                return False
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            self.path.write_text(json.dumps({"day": day, "calls": used + 1}))
+            return True
+        except Exception:
+            return False
+
+
 class ClaudeEnricher:
     """LLM enrichment with a per-run call cap and a stub fallback on any failure."""
     mode = "claude"
 
     def __init__(self, client, max_calls: int = 50, model: str = MODEL,
-                 categories: tuple[str, ...] = CATEGORIES, rules: dict[str, list[str]] | None = None):
+                 categories: tuple[str, ...] = CATEGORIES, rules: dict[str, list[str]] | None = None,
+                 budget: DailyBudget | None = None):
         self.client, self.max_calls, self.model = client, max_calls, model
+        self.budget = budget
         self.categories = categories
         self.calls = 0
         self.fallbacks = 0
@@ -65,7 +94,7 @@ class ClaudeEnricher:
         self._stub = StubEnricher(rules)
 
     def enrich(self, title: str, body: str) -> Enrichment:
-        if self.calls >= self.max_calls:
+        if self.calls >= self.max_calls or (self.budget is not None and not self.budget.take()):
             self.capped = True
             return self._stub.enrich(title, body)
         self.calls += 1
@@ -81,9 +110,9 @@ class ClaudeEnricher:
 
 
 def build_enricher(api_key: str | None, max_calls: int, categories: tuple[str, ...] = CATEGORIES,
-                   rules: dict[str, list[str]] | None = None):
+                   rules: dict[str, list[str]] | None = None, budget: DailyBudget | None = None):
     if not api_key:
         return StubEnricher(rules)
     import anthropic
     return ClaudeEnricher(anthropic.Anthropic(api_key=api_key), max_calls=max_calls,
-                          categories=categories, rules=rules)
+                          categories=categories, rules=rules, budget=budget)
