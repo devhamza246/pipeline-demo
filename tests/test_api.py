@@ -225,3 +225,10 @@ def test_documents_paginate_with_show_more(session, tmp_path):
     assert first.count('class="doc"') == 10 and "Show more (13 left)" in first and "limit=20" in first
     assert c.get("/fragments/documents?limit=30").text.count('class="doc"') == 23
     assert "Show more" not in c.get("/fragments/documents?limit=30").text
+
+
+def test_csp_allows_only_cloudflare_analytics_beyond_self(session, tmp_path):
+    csp = client(session, tmp_path).get("/").headers["content-security-policy"]
+    assert "script-src 'self' https://static.cloudflareinsights.com;" in csp
+    assert "connect-src 'self' https://cloudflareinsights.com;" in csp
+    assert "unsafe-inline" not in csp and "unsafe-eval" not in csp and "default-src 'self'" in csp
