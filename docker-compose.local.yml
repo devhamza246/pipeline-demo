@@ -1,0 +1,5 @@
+# Local-only override: publish the dashboard on the host (the server uses the ingress network instead).
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build --wait
+services:
+  api:
+    ports: ["127.0.0.1:8830:8000"]
