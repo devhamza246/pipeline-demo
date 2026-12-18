@@ -183,7 +183,7 @@ dialog::backdrop{background:rgba(3,10,11,.7)}
   .wrap{padding:0 16px}
   .top-in{gap:8px;flex-wrap:wrap;padding-top:6px;padding-bottom:4px}
   .nav{order:3;flex-basis:100%;overflow-x:auto;scrollbar-width:none;margin:0 -6px}.nav a{white-space:nowrap}
-  .top-actions{margin-left:auto}.top-actions .ext{display:none}
+  .top-actions{margin-left:auto}.top-actions .ext,.top-actions .btn-tour{display:none}
   .hero{padding-top:34px}.docs{grid-template-columns:1fr}.steps{grid-template-columns:1fr}
   .line{grid-template-columns:1fr;margin-top:14px}
   .stop{display:block;position:relative}
@@ -201,6 +201,22 @@ dialog::backdrop{background:rgba(3,10,11,.7)}
   .stats dd{font-size:1.15rem}
   .sec-head{align-items:flex-start}
 }
+/* guided tour: spotlight ring (its huge shadow is the dimmed backdrop) + popup card */
+.tour-shield{position:fixed;inset:0;z-index:90;background:transparent}
+.tour-ring{position:fixed;z-index:91;pointer-events:none;border-radius:12px;box-shadow:0 0 0 9999px rgba(3,10,11,.74),0 0 0 3px var(--focus);
+  transition:top .25s ease,left .25s ease,width .25s ease,height .25s ease,opacity .2s ease}
+.tour-ring.is-center{width:0!important;height:0!important}
+.tour-card{position:fixed;z-index:92;width:min(360px,calc(100vw - 24px));background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px;
+  box-shadow:var(--shadow);padding:16px 16px 14px;animation:tour-in .22s cubic-bezier(.2,.7,.2,1)}
+.tour-card.is-dock{left:12px!important;right:12px;bottom:max(12px,env(safe-area-inset-bottom));top:auto!important;width:auto}
+.tour-count{font:600 .72rem var(--mono);color:var(--shape);text-transform:uppercase;letter-spacing:.08em}
+.tour-card h2{font-size:1.15rem;margin:4px 0 6px}
+.tour-card p{color:var(--mut);font-size:.95rem}
+.tour-nav{display:flex;align-items:center;gap:8px;margin-top:14px;flex-wrap:wrap}
+.tour-nav .tour-skip{margin-right:auto;padding:0 10px}
+.tour-dots{display:flex;gap:5px;margin-top:12px}.tour-dots i{width:18px;height:4px;border-radius:2px;background:var(--line)}.tour-dots i.on{background:var(--acc)}
+@keyframes tour-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.tour-card{animation:none}}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }

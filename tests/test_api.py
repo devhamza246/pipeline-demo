@@ -232,3 +232,17 @@ def test_csp_allows_only_cloudflare_analytics_beyond_self(session, tmp_path):
     assert "script-src 'self' https://static.cloudflareinsights.com;" in csp
     assert "connect-src 'self' https://cloudflareinsights.com;" in csp
     assert "unsafe-inline" not in csp and "unsafe-eval" not in csp and "default-src 'self'" in csp
+
+
+def test_dashboard_has_tour_hooks_and_static_script(session, tmp_path):
+    import re
+    c = client(session, tmp_path)
+    html = c.get("/").text
+    assert '<script src="/static/tour.js" defer></script>' in html
+    assert html.count("data-start-tour") >= 2  # visible replay buttons
+    targets = re.findall(r'data-tour="([a-z-]+)"', html)
+    assert targets == ["stats", "run", "line", "export", "search"]
+    r = c.get("/static/tour.js")
+    assert r.status_code == 200 and "pipeline-tour-seen" in r.text
+    assert "inline" not in r.headers["content-security-policy"]  # policy stays strict
+    assert "<script>" not in html.replace("<script src", "")  # no inline script
