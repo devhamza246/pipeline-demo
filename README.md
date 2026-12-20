@@ -37,3 +37,6 @@ Tests (no network, SQLite, mocked HTTP): `python -m venv .venv && .venv/bin/pip 
 
 ## Layout
 `fetcher.py` (the only network code) · `parsers.py` · `clean.py` · `enrich.py` · `pipeline.py` (steps + run log) · `exports.py` · `tasks.py` (Celery) · `api.py` + `dashboard.html`.
+
+## Deploy (server)
+CI builds, Trivy-scans and pushes `ghcr.io/devhamza246/pipeline-demo-app:<commit sha>` on main (one image for api, worker and beat). On the server, from the homelab repo: `scripts/pull-deploy-pipeline.sh /mnt/Data/Github/pipeline-demo [sha]` pulls that tag and recreates only api/worker/beat. If the pull fails it builds locally; `PIPELINE_IMAGE_MODE=build` forces that.
