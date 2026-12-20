@@ -29,6 +29,9 @@ services:
       retries: 12
   api: &app
     container_name: pipeline-api
+    # One image for api, worker and beat. CI builds, scans and pushes it per commit; the server pulls the SHA tag
+    # (scripts/pull-deploy-pipeline.sh in homelab). Local builds stay `local`.
+    image: ghcr.io/devhamza246/pipeline-demo-app:${PIPELINE_IMAGE_TAG:-local}
     build: .
     restart: unless-stopped
     env_file: .env
