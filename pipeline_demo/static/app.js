@@ -81,6 +81,33 @@
     c.insertBefore(p, c.querySelector(".line"));
   });
 
+
+  // After a visitor's own run finishes, bring the fresh documents into view (smooth, or instant under
+  // reduced motion). No-ops if they are already on screen; any wheel/touch/key/mouse input since pressing Run now cancels it.
+  var armed = false, userMoved = false;
+  function userInput() { userMoved = true; }
+  ["wheel", "touchstart", "keydown", "mousedown"].forEach(function (t) {
+    window.addEventListener(t, userInput, { passive: true });
+  });
+  document.addEventListener("click", function (e) {
+    if (e.target.closest("[data-run-now]")) { armed = true; userMoved = false; }
+  });
+  function showResults() {
+    var sec = document.getElementById("documents"), c = card();
+    if (!armed || !sec || !c || c.dataset.runStatus !== "success") { armed = armed && !!c && c.dataset.runStatus === "running"; return; }
+    armed = false;
+    var tries = 0;
+    (function go() {
+      if (userMoved || tries++ > 8) return;
+      var r = sec.getBoundingClientRect(), vh = window.innerHeight;
+      if (tries === 1 && r.top >= 72 && r.top < vh * 0.6) { sec.focus({ preventScroll: true }); return; } // already visible
+      if (Math.abs(r.top - 76) > 12) sec.scrollIntoView({ block: "start", behavior: reduced() ? "auto" : "smooth" });
+      if (tries === 1) sec.focus({ preventScroll: true });
+      setTimeout(go, 300); // documents finish rendering after the swap, so re-aim a few times
+    })();
+  }
+  document.body.addEventListener("runDone", function () { setTimeout(showResults, 400); });
+
   // Deep link: /#station-fetch style hashes open that station.
   function fromHash() {
     var m = /^#panel-([a-z]+)$/.exec(location.hash);

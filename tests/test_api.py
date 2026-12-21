@@ -269,3 +269,19 @@ def test_schedule_off_by_default_and_beat_entry_only_when_enabled(monkeypatch):
         assert tasks.app.conf.beat_schedule["scheduled-run"]["schedule"] == 6 * 3600.0
     finally:
         monkeypatch.undo(); importlib.reload(tasks)
+
+
+def test_line_card_exposes_run_status_for_auto_scroll(session, tmp_path):
+    c = client(session, tmp_path)
+    html = c.get("/fragments/line").text
+    assert 'id="line-card"' in html and "data-run-status=" in html
+
+
+def test_auto_scroll_script_respects_reduced_motion_and_user_scrolling(session, tmp_path):
+    c = client(session, tmp_path)
+    js = c.get("/static/app.js").text
+    assert "runDone" in js and "data-run-now" in js
+    assert "prefers-reduced-motion" in js  # instant jump instead of smooth scroll
+    assert "wheel" in js and "touchstart" in js  # a visitor who scrolls themselves wins
+    assert "preventScroll" in js  # focus moves to the results without a second jump
+    assert 'id="documents"' in c.get("/").text and 'tabindex="-1"' in c.get("/").text
