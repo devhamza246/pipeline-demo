@@ -1,5 +1,5 @@
 {% from "_macros.html" import icon, status_label %}
-<div id="line-card" class="card line-card" data-summary="{{ summary }}"{% if polling %} hx-get="{{ poll_url }}" hx-trigger="every {{ poll_every }}" hx-swap="outerHTML"{% endif %}>
+<div id="line-card" class="card line-card" data-summary="{{ summary }}" data-run-status="{{ run.status if run and not viewing_old else '' }}"{% if polling %} hx-get="{{ poll_url }}" hx-trigger="every {{ poll_every }}" hx-swap="outerHTML"{% endif %}>
   <div class="card-head">
     <div class="run-title">
       {% if waiting %}<h3>Run queued</h3><span class="chip chip-running">{{ icon('running') }} waiting</span>
