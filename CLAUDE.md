@@ -15,7 +15,9 @@ Stack: Python 3.12, FastAPI + Jinja (no Node), Celery + Redis, Postgres (SQLAlch
 - The Fetcher is the only thing that touches the network: robots.txt first (fail closed), honest User-Agent, rate limit, cache.
 - Tests use synthetic fixtures only; never hit real sites in tests.
 - Enrichment is the stub unless ANTHROPIC_API_KEY is set; per-run call cap (ENRICH_MAX_CALLS) with stub fallback.
-- Tables are created with `create_all` (demo, fresh DB). Introduce Alembic before any schema change on a live DB.
+- Schema changes need an Alembic migration in `pipeline_demo/migrations/versions`; it runs when the API or worker starts. A test fails if models and migrations differ.
+- Dependencies are pinned in `requirements.lock`; regenerate it after editing pyproject.toml (command in the README).
+- Read model replies by block type (`reply_text`), never `content[0]`: Haiku 5.5 thinks first. Failures must show in the run log.
 
 ## Never
 - Scrape a path robots.txt disallows, or add a source whose terms forbid it.

@@ -9,7 +9,7 @@ from .parsers import RawDocument
 
 
 def _norm(text: str) -> str:
-    return re.sub(r"\s+", " ", text).strip()
+    return re.sub(r"\s+", " ", text.replace("\x00", "")).strip()  # Postgres text cannot hold NUL
 
 
 def content_hash(title: str, body: str) -> str:

@@ -36,7 +36,7 @@ class FakeClient:
     def create(self, **kw):
         self.calls += 1
         class R: pass
-        r = R(); c = R(); c.text = self.reply; r.content = [c]
+        r = R(); c = R(); c.type, c.text = "text", self.reply; r.content, r.stop_reason = [c], "end_turn"
         return r
 
 

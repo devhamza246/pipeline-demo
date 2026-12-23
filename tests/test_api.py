@@ -1,20 +1,22 @@
+from datetime import timedelta
+
 from fastapi.testclient import TestClient
 
 from pipeline_demo.api import create_app
-from pipeline_demo.models import Document, Run, RunStep
+from pipeline_demo.models import Document, Run, RunStep, utcnow
 
 
 def seeded(session):
     session.add(Document(url="u1", title="<script>alert(1)</script>", body="b", content_hash="h1",
                          category="rule", summary="s", entities=["ACME"], source="fixture"))
-    run = Run(status="success", trigger="manual")
+    run = Run(status="success", trigger="manual", started=utcnow() - timedelta(hours=1))
     run.steps = [RunStep(name="discover", status="ok", items_in=1, items_out=2, duration_ms=5, log="found 2")]
     session.add(run)
     session.commit()
 
 
 def client(session, tmp_path):
-    return TestClient(create_app(lambda: session, export_dir=tmp_path, trigger=lambda: None))
+    return TestClient(create_app(lambda: session, trigger=lambda: None))
 
 
 def test_dashboard_renders_escaped_and_shows_run_chain(session, tmp_path):
@@ -34,7 +36,7 @@ def test_category_filter(session, tmp_path):
 
 def test_run_now_calls_trigger_and_redirects(session, tmp_path):
     calls = []
-    app = create_app(lambda: session, export_dir=tmp_path, trigger=lambda: calls.append(1))
+    app = create_app(lambda: session, trigger=lambda: calls.append(1))
     r = TestClient(app).post("/run", follow_redirects=False)
     assert r.status_code == 303 and calls == [1]
 
@@ -50,7 +52,7 @@ def test_export_endpoints(session, tmp_path):
 
 def test_run_now_has_cooldown(session, tmp_path):
     calls, t = [], [0.0]
-    app = create_app(lambda: session, export_dir=tmp_path, trigger=lambda: calls.append(1),
+    app = create_app(lambda: session, trigger=lambda: calls.append(1),
                      cooldown=300, clock=lambda: t[0])
     c = TestClient(app)
     c.post("/run", follow_redirects=False)
@@ -131,7 +133,7 @@ def test_select_older_run_shows_banner_and_no_polling(session, tmp_path):
 def test_htmx_run_now_returns_waiting_line_then_real_run(session, tmp_path):
     seeded(session)
     calls = []
-    app = create_app(lambda: session, export_dir=tmp_path, trigger=lambda: calls.append(1))
+    app = create_app(lambda: session, trigger=lambda: calls.append(1))
     c = TestClient(app)
     r = c.post("/run", headers={"HX-Request": "true"})
     assert r.status_code == 200 and calls == [1]
@@ -148,7 +150,7 @@ def test_htmx_run_now_returns_waiting_line_then_real_run(session, tmp_path):
 def test_htmx_run_now_cooldown_keeps_line_and_explains(session, tmp_path):
     seeded(session)
     t = [0.0]
-    app = create_app(lambda: session, export_dir=tmp_path, trigger=lambda: None, cooldown=300, clock=lambda: t[0])
+    app = create_app(lambda: session, trigger=lambda: None, cooldown=300, clock=lambda: t[0])
     c = TestClient(app)
     c.post("/run", headers={"HX-Request": "true"})
     t[0] = 60.0
@@ -238,7 +240,7 @@ def test_dashboard_has_tour_hooks_and_static_script(session, tmp_path):
     import re
     c = client(session, tmp_path)
     html = c.get("/").text
-    assert '<script src="/static/tour.js" defer></script>' in html
+    assert re.search(r'<script src="/static/tour\.js\?v=\w+" defer></script>', html)
     assert html.count("data-start-tour") >= 2  # visible replay buttons
     targets = re.findall(r'data-tour="([a-z-]+)"', html)
     assert targets == ["stats", "run", "line", "export", "search"]

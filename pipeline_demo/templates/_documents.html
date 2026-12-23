@@ -14,6 +14,7 @@
     <li class="doc">
       <div class="doc-top">
         <span class="pill cat-{{ d.category }}">{{ d.category }}</span>
+        {% if d.labelled_by != 'claude' %}<span class="meta" title="Labelled by a simple keyword match, not by Claude. A later run tries again.">keyword label</span>{% endif %}
         {% if d.url|safe_url %}<a class="doc-title" href="{{ d.url|safe_url }}" rel="noopener noreferrer" target="_blank">{{ d.title }}<span class="sr-only"> (opens the source page)</span></a>{% else %}<span class="doc-title">{{ d.title }}</span>{% endif %}
         {% if d.published %}<span class="meta">{{ d.published }}</span>{% endif %}
       </div>
@@ -23,7 +24,7 @@
     </li>
     {% endfor %}
   </ul>
-  {% if matched > docs|length %}<p class="more"><button type="button" class="btn" hx-get="/fragments/documents?limit={{ next_limit }}" hx-include="#q, #doc-results [name=category]:checked" hx-target="#doc-results" hx-swap="outerHTML">Show more ({{ matched - docs|length }} left)</button></p>{% endif %}
+  {% if matched > docs|length and next_limit %}<p class="more"><button type="button" class="btn" hx-get="/fragments/documents?limit={{ next_limit }}" hx-include="#q, #doc-results [name=category]:checked" hx-target="#doc-results" hx-swap="outerHTML">Show more ({{ matched - docs|length }} left)</button></p>{% elif matched > docs|length %}<p class="more meta">That is the most this page lists. Download the CSV or JSON for the rest.</p>{% endif %}
   {% else %}
   <div class="empty">{% if grand_total %}<b>No documents match.</b> Try a different word or choose “All”.{% else %}<b>No documents yet.</b> They appear here after the first run finishes.{% endif %}</div>
   {% endif %}
