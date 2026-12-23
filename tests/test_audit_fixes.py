@@ -111,7 +111,7 @@ def test_one_bad_row_does_not_lose_the_others(session, source, tmp_path):
 
         def enrich(self, title, body):
             E.n += 1
-            return Enrichment(None if E.n == 1 else "rule", "ok")  # the first one cannot be stored
+            return Enrichment(object() if E.n == 1 else "rule", "ok")  # the first one cannot be stored
     run = run_pipeline(session, source, fetcher(), E(), tmp_path)
     assert run.status == "success"
     assert len(session.scalars(select(Document)).all()) == 1
