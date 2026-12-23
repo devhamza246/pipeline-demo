@@ -1,4 +1,4 @@
-# pipeline-demo: Postgres + Redis + API/dashboard + Celery worker + Celery beat.
+# pipeline-demo: Postgres + Redis + API/dashboard + Celery worker (with its optional schedule).
 # Only `api` joins the shared reverse-proxy network (ingress_default); create it once if missing:
 #   docker network create ingress_default
 name: pipeline
@@ -27,40 +27,53 @@ services:
       interval: 5s
       timeout: 3s
       retries: 12
+  # The API gets only the settings it uses. The Anthropic key goes to the worker, the only container that calls the model.
   api: &app
     container_name: pipeline-api
-    # One image for api, worker and beat. CI builds, scans and pushes it per commit; the server pulls the SHA tag
+    # One image for api and worker. CI builds, scans and pushes it per commit; the server pulls the SHA tag
     # (scripts/pull-deploy-pipeline.sh in homelab). Local builds stay `local`.
     image: ghcr.io/devhamza246/pipeline-demo-app:${PIPELINE_IMAGE_TAG:-local}
     build: .
     restart: unless-stopped
-    env_file: .env
-    environment:
+    environment: &settings
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/pipeline
       REDIS_URL: redis://redis:6379/0
+      SOURCE: ${SOURCE:-books}
+      SCHEDULE_HOURS: ${SCHEDULE_HOURS:-0}
+      RUN_COOLDOWN_SECONDS: ${RUN_COOLDOWN_SECONDS:-300}
     depends_on:
       db: {condition: service_healthy}
       redis: {condition: service_healthy}
-    volumes: [exports:/exports]
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/ready', timeout=4)"]
       interval: 10s
       timeout: 5s
       retries: 6
     networks: [default, ingress_default]
+    mem_limit: 384m
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    logging: {driver: json-file, options: {max-size: 5m, max-file: "3"}}
   worker:
     <<: *app
     container_name: pipeline-worker
-    command: celery -A pipeline_demo.tasks worker -l info --concurrency 1
-    healthcheck: {disable: true}
+    # -B runs the (by default empty) schedule inside this one worker, so no separate beat container is needed.
+    command: celery -A pipeline_demo.tasks worker -l info --concurrency 1 -B --schedule /tmp/celerybeat-schedule
+    environment:
+      <<: *settings
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ENRICH_MAX_CALLS: ${ENRICH_MAX_CALLS:-30}
+      ENRICH_DAILY_MAX_CALLS: ${ENRICH_DAILY_MAX_CALLS:-60}
+      MIN_INTERVAL: ${MIN_INTERVAL:-2.0}
+    volumes: [exports:/exports]
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A pipeline_demo.tasks inspect ping -t 15 -d celery@$$HOSTNAME"]
+      interval: 60s
+      timeout: 30s
+      start_period: 60s
+      retries: 3
     networks: [default]
-  beat:
-    <<: *app
-    container_name: pipeline-beat
-    command: celery -A pipeline_demo.tasks beat -l info --schedule /tmp/celerybeat-schedule
-    volumes: []
-    healthcheck: {disable: true}
-    networks: [default]
+    mem_limit: 512m
 volumes: {pgdata: {}, exports: {}}
 networks:
   ingress_default:

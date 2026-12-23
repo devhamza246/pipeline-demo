@@ -5,14 +5,14 @@ description = "Polite scraping + LLM enrichment + scheduled pipeline with an n8n
 requires-python = ">=3.12"
 dependencies = [
   "fastapi", "uvicorn", "celery[redis]", "sqlalchemy", "psycopg[binary]",
-  "beautifulsoup4", "httpx", "jinja2", "anthropic", "python-multipart",
+  "beautifulsoup4", "httpx", "jinja2", "anthropic", "alembic",
 ]
 
 [project.optional-dependencies]
 dev = ["pytest"]
 
 [tool.setuptools]
-packages = ["pipeline_demo"]
+packages = ["pipeline_demo", "pipeline_demo.migrations", "pipeline_demo.migrations.versions"]
 package-data = { pipeline_demo = ["templates/*.html", "static/*", "static/fonts/*"] }
 
 [tool.pytest.ini_options]

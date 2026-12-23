@@ -26,6 +26,7 @@ class Document(Base):
     summary: Mapped[str] = mapped_column(Text, default="")
     entities: Mapped[list] = mapped_column(JSON, default=list)
     source: Mapped[str] = mapped_column(String(80), default="")
+    labelled_by: Mapped[str | None] = mapped_column(String(20), nullable=True)  # claude | stub | NULL = not recorded
     first_seen: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 

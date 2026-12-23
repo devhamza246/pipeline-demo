@@ -15,3 +15,4 @@ USER_AGENT = os.environ.get(
 MIN_INTERVAL = float(os.environ.get("MIN_INTERVAL", "2.0"))
 SCHEDULE_HOURS = int(os.environ.get("SCHEDULE_HOURS", "0"))  # 0 = no automatic runs, manual "Run now" only
 RUN_COOLDOWN_SECONDS = int(os.environ.get("RUN_COOLDOWN_SECONDS", "300"))
+RUN_TIMEOUT_S = 90  # after Run now: how long to wait for a worker before giving up

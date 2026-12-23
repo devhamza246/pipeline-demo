@@ -17,7 +17,7 @@
   {% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
   {% if viewing_old %}<p class="notice">Viewing an older run. <button type="button" class="link" hx-get="/fragments/line" hx-target="#line-card" hx-swap="outerHTML">Back to latest</button></p>{% endif %}
   {% if waiting %}<p class="notice" role="status">Waiting for a worker to pick the job up. This usually takes a second or two.</p>{% endif %}
-  {% if timed_out %}<p class="notice notice-warn" role="status">The worker did not pick it up within 90 seconds, so nothing new ran. Try Run now again in a moment. Showing the latest finished run.</p>{% endif %}
+  {% if timed_out %}<p class="notice notice-warn" role="status">The worker did not pick it up within 90 seconds, so nothing new ran and the job was dropped. You can try again when the cooldown ends. Showing the latest finished run.</p>{% endif %}
   {% if not run and not waiting %}<p class="notice">No runs yet. Press <b>Run now</b> to watch the first one: stations light up as each step finishes.</p>{% endif %}
 
   <div class="line" data-tour="line" role="list" aria-label="Pipeline stations">
