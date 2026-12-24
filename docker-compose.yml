@@ -66,10 +66,12 @@ services:
       ENRICH_DAILY_MAX_CALLS: ${ENRICH_DAILY_MAX_CALLS:-60}
       MIN_INTERVAL: ${MIN_INTERVAL:-2.0}
     volumes: [exports:/exports]
+    # `timeout` ends the check before Docker's own limit does. Docker only stops waiting and leaves the process running,
+    # and on a busy server those leftovers (about 35 MB each) add up against mem_limit.
     healthcheck:
-      test: ["CMD-SHELL", "celery -A pipeline_demo.tasks inspect ping -t 15 -d celery@$$HOSTNAME"]
+      test: ["CMD-SHELL", "exec timeout -k 2 30 celery -A pipeline_demo.tasks inspect ping -t 15 -d celery@$$HOSTNAME"]
       interval: 60s
-      timeout: 30s
+      timeout: 40s
       start_period: 60s
       retries: 3
     networks: [default]
