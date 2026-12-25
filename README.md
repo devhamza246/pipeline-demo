@@ -22,7 +22,7 @@ Rules the code enforces for any source: read `robots.txt` first and **fail close
 ## Run it
 ```bash
 docker network create ingress_default   # once; shared proxy network (any empty network works locally)
-cp .env.example .env          # set POSTGRES_PASSWORD (openssl rand -base64 24 | tr -d "=+/"), optionally ANTHROPIC_API_KEY
+cp .env.example .env          # set POSTGRES_PASSWORD (openssl rand -hex 24), optionally ANTHROPIC_API_KEY
 docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build --wait  # dashboard: http://127.0.0.1:8830 (on the server there is no host port: homelab ingress proxies pipeline-api:8000)
 ```
 Tests (no network, SQLite, mocked HTTP; set `TEST_DATABASE_URL` to a throwaway Postgres to run them there too, as CI does): `python -m venv .venv && .venv/bin/pip install -e ".[dev]" && .venv/bin/python -m pytest -q`
@@ -33,12 +33,119 @@ Tests (no network, SQLite, mocked HTTP; set `TEST_DATABASE_URL` to a throwaway P
 - The stub classifier is a keyword matcher: it is crude (see the screenshot). LLM labels are better but can still be wrong; nothing here is audited.
 - Dates: the default source has no publish date, so that column is empty.
 - Alembic migrations (`pipeline_demo/migrations`) run when the API or worker starts. It is a demo, not a production crawler.
-- Verified locally: full runs against Postgres 16, a live Celery worker accepting *Run now*, and a live run against the real site. The Compose stack itself was not run here (no Docker daemon in the build sandbox); CI validates the file and builds the image.
+- Verified locally: full runs against Postgres 16, a live Celery worker accepting *Run now*, and a live run against the real site. The Compose stack was started from empty on 2026-12-25 (see [Deploy on a new server](#deploy-on-a-new-server)).
 
 ## Layout
 `fetcher.py` (the only network code) · `parsers.py` · `clean.py` · `enrich.py` · `pipeline.py` (steps + run log) · `exports.py` · `tasks.py` (Celery) · `api.py` + `dashboard.html`.
 
-## Deploy (server)
-CI builds, Trivy-scans and pushes `ghcr.io/devhamza246/pipeline-demo-app:<commit sha>` on main (one image for api and worker), only after the tests pass. On the server, from the homelab repo: `scripts/pull-deploy-pipeline.sh /mnt/Data/Github/pipeline-demo [sha]` pulls that tag and recreates only api and worker. If the pull fails it builds locally; `PIPELINE_IMAGE_MODE=build` forces that.
+## Deploy on a new server
+
+This covers only Pipeline demo. The server itself (Docker, networks, nginx, Cloudflare tunnel) is set up in the [homelab README](https://github.com/devhamza246/homelab#set-up-a-new-server) (private repository).
+
+| Mark | Meaning |
+|---|---|
+| ✅ | Run on an empty Docker machine on 2026-12-25 with a made-up password and no API key |
+| ⚠️ | Not tested on a clean machine. Written from the scripts and Compose files |
+
+### 1. Before you start ⚠️
+
+- Finish homelab steps 1 to 8. This app is part of step 9. It needs no GitHub runner and no other app.
+- The shared network must exist: `docker network inspect ingress_default` answers. Homelab step 8 creates it.
+- Optional: an Anthropic API key from [platform.claude.com](https://platform.claude.com), API keys. It costs money per run, so set a spend limit there too. Without a key the app works with a simple keyword labeller.
+
+### 2. Get the code ⚠️
+
+Keep this folder: the homelab scripts expect it.
+
+```bash
+gh repo clone devhamza246/pipeline-demo /mnt/Data/Github/pipeline-demo
+cd /mnt/Data/Github/pipeline-demo
+```
+
+### 3. Settings ✅
+
+```bash
+cp .env.example .env && chmod 600 .env
+sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" .env
+```
+
+Then open `.env` in an editor to paste the API key, if you want one. Git ignores this file; never commit it.
+
+| Setting | Needed? | What it is | Where to get it |
+|---|---|---|---|
+| `POSTGRES_PASSWORD` | Required | Database password. Letters and digits only, because it becomes part of a web-style address | The command above |
+| `ANTHROPIC_API_KEY` | Optional, empty | Turns on Claude labels. Only the worker receives it | platform.claude.com |
+| `ENRICH_MAX_CALLS` | Default `30` | Most model calls in one run | Your choice |
+| `ENRICH_DAILY_MAX_CALLS` | Default `60` | Most model calls per UTC day. `0` means never call the model | Your choice |
+| `SOURCE` | Default `books` | Which site to read: a name from `pipeline_demo/sources.py` | Only `books` exists |
+| `MIN_INTERVAL` | Default `2.0` | Seconds between requests to the site | Do not go lower |
+| `SCHEDULE_HOURS` | Default `0` | Hours between automatic runs. `0` means only the **Run now** button. Keep `0` to save API money | Your choice |
+| `RUN_COOLDOWN_SECONDS` | Default `300` | Shortest time between two **Run now** clicks, for all visitors together | Your choice |
+
+Do not put these in `.env`: Compose or the image sets `DATABASE_URL`, `REDIS_URL` and `EXPORT_DIR`, the deploy script sets `PIPELINE_IMAGE_TAG`, and `USER_AGENT` has a default in the code and is not passed to the containers.
+
+### 4. Database and data ✅
+
+Nothing to do for a fresh start. The tables are created when the app starts, and there is no sample data: the page is empty until the first run.
+
+| Volume | Holds | Copy from the old server? |
+|---|---|---|
+| `pipeline_pgdata` | Documents and run history | Optional. New runs collect the books again, one listing page per run; the old history is lost |
+| `pipeline_exports` | Last CSV and JSON file, and today's count of model calls | No |
+
+Redis keeps nothing on disk. To keep the old history, copy `pipeline_pgdata` before step 5 as described in the homelab README under "Bring data from the old server", and use the old `POSTGRES_PASSWORD`: a database that already exists keeps its old password. Compose then warns that the volume "was not created by Docker Compose"; that is harmless. ✅ (copying from another machine ⚠️)
+
+### 5. First deploy ✅
+
+```bash
+docker compose --env-file .env up -d --build --wait
+```
+
+It builds the image on the server and starts four containers: `pipeline-db`, `pipeline-redis`, `pipeline-api` and `pipeline-worker`. Use the homelab script only for later deploys, because it does not start the database or Redis.
+
+### 6. Check
+
+1. All four containers are healthy: `docker compose ps` ✅ (or `./scripts/status.sh pipeline` from the homelab folder ✅)
+2. The app reaches its database. Expect `{"status":"ready"}`: ✅
+   ```bash
+   docker exec pipeline-api python -c "import urllib.request as u; print(u.urlopen('http://127.0.0.1:8000/ready').read().decode())"
+   ```
+3. The public address answers `{"status":"ready"}` too: `curl -sS https://pipeline.hamzacodes.dev/ready` ⚠️
+   - `502`: the app is down, or not in the `ingress_default` network.
+   - `530`: the Cloudflare tunnel is down.
+   - `404`, or the name is not found: the `pipeline` route is missing in the tunnel (homelab step 8).
+4. Open <https://pipeline.hamzacodes.dev> and press **Run now** once. All seven stations turn green and documents appear. With an API key this uses up to `ENRICH_MAX_CALLS` paid calls. ⚠️
+
+If something fails: `docker logs pipeline-api` or `docker logs pipeline-worker`.
+
+### 7. Later deploys ✅
+
+After a merge to main, CI tests, builds, scans and pushes one image for api and worker, `ghcr.io/devhamza246/pipeline-demo-app:<commit>`. It does not deploy. When CI on main is green, run this on the server:
+
+```bash
+cd /mnt/Data/Github/homelab
+./scripts/pull-deploy-pipeline.sh /mnt/Data/Github/pipeline-demo
+```
+
+It moves the checkout to the newest commit on main, pulls that commit's image and replaces only api and worker. If the image cannot be pulled it builds on the server. It stops if the checkout has local changes or if another deploy is running. The site is down for a short time while the containers restart, and a run in progress is marked failed.
+
+Changed something in `.env`? Run the same command: it restarts the containers with the new settings. The exception is `POSTGRES_PASSWORD`, which must first be changed inside the database. Do not use plain `docker compose up` for this once the script has run: it goes back to the image built on this server.
+
+### 8. Rollback ✅
+
+Give the script the full 40-character id of an older commit on main (`git log origin/main`):
+
+```bash
+cd /mnt/Data/Github/homelab
+./scripts/pull-deploy-pipeline.sh /mnt/Data/Github/pipeline-demo <FULL_COMMIT_ID>
+```
+
+If that image is broken, put `PIPELINE_IMAGE_MODE=build` in front of the command to build it on the server instead. ⚠️ The next deploy without an id goes forward to the newest commit again.
+
+A rollback does not undo database changes or bring back data. Before going back past a commit that added a file in `pipeline_demo/migrations/versions`, check with care: from `e4cd5ba` on, an older image refuses to start on a database that a newer one has changed (`Can't locate revision` in the log). If that happens, go forward again.
+
+To remove the app but keep its data: `docker compose down` in its folder. ✅ Never add `-v`: that deletes the database.
+
+## Dependencies
 
 Dependencies are pinned in `requirements.lock`. After editing `pyproject.toml`: `uv pip compile pyproject.toml --python-version 3.12 --universal --generate-hashes -o requirements.lock`.
