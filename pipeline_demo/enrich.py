@@ -9,6 +9,8 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .service_status import report, state_of
+
 log = logging.getLogger(__name__)
 
 CATEGORIES = ("rule", "notice", "report", "other")
@@ -143,6 +145,7 @@ class ClaudeEnricher:
                 output_config={"effort": "low", "format": {"type": "json_schema", "schema": reply_schema(self.categories)}},
                 messages=[{"role": "user", "content": PROMPT.format(
                     cats=list(self.categories), title=title[:300], body=body[:4000])}])
+            report("claude", "ok")  # it answered; whether the reply is usable is a separate question
             result = parse_enrichment(reply_text(resp), self.categories)
             result.labelled_by = "claude"
             self.labelled += 1
@@ -150,6 +153,7 @@ class ClaudeEnricher:
         except Exception as exc:  # one bad reply must not stop the run, but it must be visible
             log.warning("model call failed, using the keyword fallback", exc_info=True)
             self.errors[type(exc).__name__] += 1
+            report("claude", state_of(getattr(exc, "status_code", None), str(exc)))
             return self._stub.enrich(title, body)
 
 
