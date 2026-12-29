@@ -11,7 +11,7 @@ services:
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: pipeline
-    volumes: [pgdata:/var/lib/postgresql/data]
+    volumes: ["${POSTGRES_DATA_DIR:-pgdata}:/var/lib/postgresql/data"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d pipeline -h 127.0.0.1"]
       interval: 5s

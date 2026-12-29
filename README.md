@@ -132,6 +132,7 @@ Git ignores this file; never commit it.
 | `MIN_INTERVAL` | `2.0` | Seconds between requests to the site | Do not go lower |
 | `SCHEDULE_HOURS` | `0` | Hours between automatic runs. `0` means only the **Run now** button. Keep `0` to save API money | Your choice |
 | `RUN_COOLDOWN_SECONDS` | `300` | Shortest time between two **Run now** clicks, for all visitors together | Your choice |
+| `POSTGRES_DATA_DIR` | Docker volume | Full path of the folder for the database files, for a faster disk. Stop the app and copy the files there first, otherwise it starts with an empty database | Your choice |
 
 Do not put these in `.env`: Compose or the image sets `DATABASE_URL`, `REDIS_URL` and `EXPORT_DIR`, the deploy script sets `PIPELINE_IMAGE_TAG`, and `USER_AGENT` has a default in the code and is not passed to the containers.
 
