@@ -2,6 +2,8 @@
 
 A small, honest demo of a data pipeline (runs on demand; an optional schedule is off by default): **polite scraper → clean → LLM enrichment → Postgres → CSV/JSON export**, with an n8n-style run log on the dashboard.
 
+**Setting up a new server?** Follow the [Quick steps](#quick-steps).
+
 ![dashboard](docs/dashboard.png)
 
 The dashboard is a "transit line": the seven steps are stations, coloured by zone (Collect, Shape, Enrich, Deliver). Click a station for its log, pick an older run from the history, press **Run now** and watch it finish live (htmx polling), filter and search the documents, and export the filtered view. Server-rendered Jinja + vendored htmx (no Node), CSP without inline script/style, fonts self-hosted (Bricolage Grotesque, JetBrains Mono, both OFL).
@@ -42,9 +44,51 @@ Tests (no network, SQLite, mocked HTTP; set `TEST_DATABASE_URL` to a throwaway P
 
 This covers only Pipeline demo. The server itself (Docker, networks, nginx, Cloudflare tunnel) is set up in the [homelab README](https://github.com/devhamza246/homelab#set-up-a-new-server) (private repository).
 
+### Quick steps
+
+Do these in order, on the new server. Each step has more details further down.
+
+Do not run steps 4 and 5 where the app already runs: they replace its settings and password.
+
+1. Set up the server first: [homelab README](https://github.com/devhamza246/homelab#set-up-a-new-server), steps 1 to 8. ⚠️
+2. Download the code. ⚠️
+   ```bash
+   gh repo clone devhamza246/pipeline-demo /mnt/Data/Github/pipeline-demo
+   ```
+3. Go to its folder. ⚠️
+   ```bash
+   cd /mnt/Data/Github/pipeline-demo
+   ```
+4. Create the settings file. ✅
+   ```bash
+   cp .env.example .env && chmod 600 .env
+   ```
+5. Fill in `POSTGRES_PASSWORD`, the only required setting. This command makes a random one. ✅
+   ```bash
+   sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" .env
+   ```
+6. Want labels written by Claude? Open the file with `nano .env` and paste your key after `ANTHROPIC_API_KEY=`. Get the key at [platform.claude.com](https://platform.claude.com), API keys. It costs money. You can skip this step. ⚠️
+7. Start the app. ✅
+   ```bash
+   docker compose --env-file .env up -d --build --wait
+   ```
+8. Check the containers. All four must say `healthy`. ✅
+   ```bash
+   docker compose ps
+   ```
+9. Check the website. It must answer `{"status":"ready"}`. ⚠️
+   ```bash
+   curl -sS https://pipeline.hamzacodes.dev/ready
+   ```
+10. Open <https://pipeline.hamzacodes.dev> and press **Run now**. All seven stations must turn green. With a key, this costs a little money. ⚠️
+
+Something wrong? See [Check](#6-check). To update the app later, see [Later deploys](#7-later-deploys-).
+
+### Marks
+
 | Mark | Meaning |
 |---|---|
-| ✅ | Run on an empty Docker machine on 2026-12-25 with a made-up password and no API key |
+| ✅ | Run on an empty Docker machine on 2026-12-25 (quick steps again on 2026-12-29) with a made-up password and no API key |
 | ⚠️ | Not tested on a clean machine. Written from the scripts and Compose files |
 
 ### 1. Before you start ⚠️
@@ -69,18 +113,25 @@ cp .env.example .env && chmod 600 .env
 sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" .env
 ```
 
-Then open `.env` in an editor to paste the API key, if you want one. Git ignores this file; never commit it.
+Git ignores this file; never commit it.
 
-| Setting | Needed? | What it is | Where to get it |
+**Required**
+
+| Setting | What it is | Where to get it |
+|---|---|---|
+| `POSTGRES_PASSWORD` | Database password. Letters and digits only, because it becomes part of a web-style address | The second command above |
+
+**Optional.** The app works without changing any of these.
+
+| Setting | Default | What it is | Where to get it |
 |---|---|---|---|
-| `POSTGRES_PASSWORD` | Required | Database password. Letters and digits only, because it becomes part of a web-style address | The command above |
-| `ANTHROPIC_API_KEY` | Optional, empty | Turns on Claude labels. Only the worker receives it | platform.claude.com |
-| `ENRICH_MAX_CALLS` | Default `30` | Most model calls in one run | Your choice |
-| `ENRICH_DAILY_MAX_CALLS` | Default `60` | Most model calls per UTC day. `0` means never call the model | Your choice |
-| `SOURCE` | Default `books` | Which site to read: a name from `pipeline_demo/sources.py` | Only `books` exists |
-| `MIN_INTERVAL` | Default `2.0` | Seconds between requests to the site | Do not go lower |
-| `SCHEDULE_HOURS` | Default `0` | Hours between automatic runs. `0` means only the **Run now** button. Keep `0` to save API money | Your choice |
-| `RUN_COOLDOWN_SECONDS` | Default `300` | Shortest time between two **Run now** clicks, for all visitors together | Your choice |
+| `ANTHROPIC_API_KEY` | Empty | Turns on Claude labels. Only the worker receives it | [platform.claude.com](https://platform.claude.com), API keys |
+| `ENRICH_MAX_CALLS` | `30` | Most model calls in one run | Your choice |
+| `ENRICH_DAILY_MAX_CALLS` | `60` | Most model calls per UTC day. `0` means never call the model | Your choice |
+| `SOURCE` | `books` | Which site to read: a name from `pipeline_demo/sources.py` | Only `books` exists |
+| `MIN_INTERVAL` | `2.0` | Seconds between requests to the site | Do not go lower |
+| `SCHEDULE_HOURS` | `0` | Hours between automatic runs. `0` means only the **Run now** button. Keep `0` to save API money | Your choice |
+| `RUN_COOLDOWN_SECONDS` | `300` | Shortest time between two **Run now** clicks, for all visitors together | Your choice |
 
 Do not put these in `.env`: Compose or the image sets `DATABASE_URL`, `REDIS_URL` and `EXPORT_DIR`, the deploy script sets `PIPELINE_IMAGE_TAG`, and `USER_AGENT` has a default in the code and is not passed to the containers.
 
